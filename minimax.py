@@ -147,8 +147,8 @@ class Taekwondo:
         # only valid when isOver(); from MAX's perspective
         winners = self.checkGameWinner()
         if len(winners) > 1:
-            return 0                  # draw
-        return winners[0].value       # MAX = +1, MIN = -1
+            return 0
+        return winners[0].value
     
     def evaluate(self) -> float:
         # estimate of MAX's utility, kept strictly inside (-1, 1)
