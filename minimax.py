@@ -39,9 +39,9 @@ class Taekwondo:
         self.wins = {x:0 for x in Player}
         self.newRound()
     
-    # returns a copy of self
+    # returns a copy of self (non mutative)
     def copy(self):
-        res = Taekwondo()
+        res = Taekwondo.__new__(Taekwondo)
         res.goal = self.goal
         res.round = self.round
         res.rounds = self.rounds
@@ -72,22 +72,30 @@ class Taekwondo:
         # always start with attacking
         self.state = GameState(1)
     
-    # performs the given move; returns the resulting game
-    def move(self, move: str):
-        game = self.copy()
-        if game.checkGameWinner() is not None:
-            return game
-        moves = game.attacks if game.state == GameState.ATTACK else game.defends
+    # tries to performs the given move; returns the resulting game
+    def tryMove(self, move: str):
+        if self.isOver():
+            return self.copy()
+        moves = self.legalMoves()
         if move not in moves:
-            raise ValueError(f"Invalid Move for {"Attacking" if game.state == GameState.ATTACK else "Defending"}")
-        # adds the points if the move is successful
-        points, prob = game.attacks[move] if game.state == GameState.ATTACK else game.defends[move]
-        if random() < prob:
-            print(f"{move} successful! +{points} points for {game.turn}! (Accuracy was {prob:.4f})")
-            game.curScores[game.turn] += points
-        else:
-            print(f"{move} failed! No points awarded for {game.turn}! (Accuracy was {prob:.4f})")
+            raise ValueError(f"Invalid Move for {"Attacking" if self.state == GameState.ATTACK else "Defending"}")
+        points, prob = self.moveInfo(move)
+        hit = random() < prob
+        print(f"{move} {"successful" if hit else "failed"}! +{points if hit else 0} points for {self.turn}! (Accuracy was {prob:.4f})")
+        # perform move
+        res = self.move(move if hit else None)
+        # check for winner
+        if sum(res.wins.values()) > sum(self.wins.values()):
+            print(f"{self.turn} won this round! Score: {self.curScores[self.turn] + points}")
+        return res
             
+    # performs the given move; returns the resulting game
+    def move(self, move: str | None):
+        game = self.copy()
+        if game.isOver():
+            return game
+        if move is not None:
+            game.curScores[game.turn] += game.moveInfo(move)[0]
         roundWinner = game.checkRoundWinner()
         if roundWinner is None:
             # next turn/player (only change player if switching from Attack -> Defend due to ABBA pattern of playing)
@@ -97,7 +105,6 @@ class Taekwondo:
         # check for game over, otherwise new round
         else:
             game.wins[roundWinner] += 1
-            print(f"{roundWinner} won this round! Score: {game.curScores[roundWinner]}")
             if game.checkGameWinner() is None:
                 game.newRound()
         return game
@@ -123,7 +130,31 @@ class Taekwondo:
             elif self.wins[player] > best[0][1]:
                 best = [(player, self.wins[player])]
         return [x[0] for x in best]
-        
+    
+    def legalMoves(self) -> list[str]:
+        return list(self.attacks if self.state == GameState.ATTACK else self.defends)
+
+    def moveInfo(self, move: str) -> tuple[int, float]:
+        # (points, accuracy) of a move in the current phase
+        points, prob = (self.attacks if self.state == GameState.ATTACK else self.defends)[move]
+        return points, prob
+
+    def isOver(self) -> bool:
+        return self.checkGameWinner() is not None
+
+    # search methods
+    def utility(self) -> int:
+        # only valid when isOver(); from MAX's perspective
+        winners = self.checkGameWinner()
+        if len(winners) > 1:
+            return 0                  # draw
+        return winners[0].value       # MAX = +1, MIN = -1
+    
+    def evaluate(self) -> float:
+        # estimate of MAX's utility, kept strictly inside (-1, 1)
+        winDiff = self.wins[Player.MAX] - self.wins[Player.MIN]
+        scoreDiff = (self.curScores[Player.MAX] - self.curScores[Player.MIN]) / self.goal
+        return (winDiff + 0.5 * scoreDiff) / (self.rounds + 1)
 
 # TODO
 # minimax for taekwondo
@@ -149,12 +180,8 @@ def minimax(self, state: Taekwondo):
         return minNode(state)
         
         
-        
-
-
-
 t = Taekwondo(10, 3)
-nxt = t.move("Roundhouse Kick")
+nxt = t.tryMove("Roundhouse Kick")
 print(t.turn)
 print(t.curScores)
 print(t.wins)
