@@ -235,7 +235,11 @@ class Expectiminimax:
         return best_move
 
 # Run game
+max_win_count = 0
+min_win_count = 0
+
 def playGame(depth):
+    global max_win_count, min_win_count
     agent = Expectiminimax()
     t = Taekwondo(10, 3)
 
@@ -246,4 +250,13 @@ def playGame(depth):
     print("Final wins:", t.wins)
     print("Game winner(s):", t.checkGameWinner())
 
-playGame(4)
+    if (Player.MAX in t.checkGameWinner()):
+        max_win_count += 1
+    else:
+        min_win_count += 1
+
+for i in range(100):
+    playGame(4)
+
+print("MAX wins:", max_win_count)
+print("MIN wins:", min_win_count)
